@@ -24,28 +24,51 @@ def lambda_handler(event, context):
     if not isinstance(event, dict):
         raise TypeError("Invalid event input - not a JSON.")
     if not isinstance(event["pii_fields"], list):
-        raise TypeError("pii_fields must be a list of valid column names.")
+        raise TypeError(
+            "pii_fields must be a list of valid column names."
+        )
     if len(event["pii_fields"]) == 0:
         raise ValueError("No column names given in pii_fields list.")
-    if list(event.keys()) != ["file_to_obfuscate", "pii_fields"] and list(
-        event.keys()
-    ) != ["pii_fields", "file_to_obfuscate"]:
+    if list(event.keys()) != [
+        "file_to_obfuscate",
+        "storage_bucket",
+        "target_bucket",
+        "pii_fields",
+    ] and list(event.keys()) != [
+        "pii_fields",
+        "storage_bucket",
+        "target_bucket",
+        "file_to_obfuscate",
+    ]:
         raise ValueError(
             "Invalid keys given in JSON - there must "
-            "be only two keys: 'file_to_obfuscate' and 'pii_fields'."
+            "be only four keys: 'file_to_obfuscate', 'storage_bucket', "
+            "'target_bucket', and 'pii_fields'."
         )
     if not isinstance(event["file_to_obfuscate"], str):
-        raise TypeError("Invalid 'file_to_obfuscate' input - not a string.")
+        raise TypeError(
+            "Invalid 'file_to_obfuscate' input - not a string."
+        )
+    if not isinstance(event["storage_bucket"], str):
+        raise TypeError(
+            "Invalid 'storage_bucket' input - not a string."
+        )
+    if not isinstance(event["target_bucket"], str):
+        raise TypeError(
+            "Invalid 'target_bucket' input - not a string."
+        )
     if event["file_to_obfuscate"][-4:] != ".csv":
         raise ValueError("Given file must be CSV.")
 
     try:
         s3 = boto3.client("s3")
         file_name = event["file_to_obfuscate"]
+        storage_bucket = event["storage_bucket"]
+        target_bucket = event["target_bucket"]
         obfuscated_file_name = f"obfuscated_{file_name}"
 
         """Get CSV file from the storage bucket"""
-        response = s3.get_object(Bucket="ds-storage-bucket-123", Key=file_name)
+        response = s3.get_object(Bucket=storage_bucket, Key=file_name)
 
         """Convert the CSV File to a DataFrame"""
         content = response["Body"].read()
@@ -57,8 +80,9 @@ def lambda_handler(event, context):
                 if column_name in list(df.columns):
                     df.at[i, column_name] = "***"
                 else:
-                    raise ValueError("Invalid column name given: "
-                                     f"{column_name}")
+                    raise ValueError(
+                        "Invalid column name given: " f"{column_name}"
+                    )
 
         """Create new CSV file from DataFrame"""
         csv_buffer = StringIO()
@@ -66,7 +90,7 @@ def lambda_handler(event, context):
 
         """Upload new CSV file to the target bucket"""
         s3.put_object(
-            Bucket="ds-target-bucket-123",
+            Bucket=target_bucket,
             Body=csv_buffer.getvalue(),
             Key=obfuscated_file_name,
         )

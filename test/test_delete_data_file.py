@@ -86,9 +86,7 @@ class TestDeleteDataFile:
         assert str(e.value) == "Given file name must be a string"
 
     @mock_aws
-    def test_function_handles_non_existent_file(
-        self, storage_bucket, target_bucket
-    ):
+    def test_function_handles_non_existent_file(self, storage_bucket, target_bucket):
         test_file_name = "Non Existent!!!"
         output = delete_data_file(test_file_name)
         expected = {"result": "success"}

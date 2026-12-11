@@ -37,12 +37,12 @@ def target_bucket():
 
 class TestLambdaFunc:
     @mock_aws
-    def test_function_returns_a_dict(
-        self, storage_bucket, target_bucket
-    ):
+    def test_function_returns_a_dict(self, storage_bucket, target_bucket):
         input = {
             "file_to_obfuscate": "people_data.csv",
-            "pii_fields": ["name", "email_address"]
+            "storage_bucket": "ds-storage-bucket-123",
+            "target_bucket": "ds-target-bucket-123",
+            "pii_fields": ["name", "email_address"],
         }
         output = lambda_handler(input, "")
         assert isinstance(output, dict)
@@ -54,7 +54,9 @@ class TestLambdaFunc:
         s3 = target_bucket
         input = {
             "file_to_obfuscate": "people_data.csv",
-            "pii_fields": ["name", "email_address"]
+            "storage_bucket": "ds-storage-bucket-123",
+            "target_bucket": "ds-target-bucket-123",
+            "pii_fields": ["name", "email_address"],
         }
         output = lambda_handler(input, "")
         assert output == {
@@ -83,8 +85,12 @@ class TestLambdaFunc:
     def test_function_handles_non_existent_file_name(
         self, storage_bucket, target_bucket
     ):
-        input = {"file_to_obfuscate": "hi.csv",
-                 "pii_fields": ["name", "email_address"]}
+        input = {
+            "file_to_obfuscate": "hi.csv",
+            "storage_bucket": "ds-storage-bucket-123",
+            "target_bucket": "ds-target-bucket-123",
+            "pii_fields": ["name", "email_address"],
+        }
         with pytest.raises(Exception) as e:
             lambda_handler(input, "")
         assert str(e.value) == "Given file not found."
@@ -93,19 +99,88 @@ class TestLambdaFunc:
     def test_function_handles_invalid_type_for_file_name(
         self, storage_bucket, target_bucket
     ):
-        input = {"file_to_obfuscate": 5,
-                 "pii_fields": ["name", "email_address"]}
+        input = {
+            "file_to_obfuscate": 5,
+            "storage_bucket": "ds-storage-bucket-123",
+            "target_bucket": "ds-target-bucket-123",
+            "pii_fields": ["name", "email_address"],
+        }
         with pytest.raises(Exception) as e:
             lambda_handler(input, "")
-        assert str(e.value) == ("Invalid 'file_to_obfuscate' input "
-                                "- not a string.")
+        assert str(e.value) == (
+            "Invalid 'file_to_obfuscate' input - not a string."
+        )
+
+    @mock_aws
+    def test_function_handles_invalid_type_for_storage_bucket(
+        self, storage_bucket, target_bucket
+    ):
+        input = {
+            "file_to_obfuscate": "people_data.csv",
+            "storage_bucket": 55,
+            "target_bucket": "ds-target-bucket-123",
+            "pii_fields": ["name", "email_address"],
+        }
+        with pytest.raises(Exception) as e:
+            lambda_handler(input, "")
+        assert str(e.value) == (
+            "Invalid 'storage_bucket' input - not a string."
+        )
+
+    @mock_aws
+    def test_function_handles_storage_bucket_name_that_does_not_exist(
+        self, storage_bucket, target_bucket
+    ):
+        input = {
+            "file_to_obfuscate": "people_data.csv",
+            "storage_bucket": "does-not-exist-bucket",
+            "target_bucket": "ds-target-bucket-123",
+            "pii_fields": ["name", "email_address"],
+        }
+        with pytest.raises(Exception) as e:
+            lambda_handler(input, "")
+        assert "The specified bucket does not exist" in str(e.value)
+
+    @mock_aws
+    def test_function_handles_invalid_type_for_target_bucket(
+        self, storage_bucket, target_bucket
+    ):
+        input = {
+            "file_to_obfuscate": "people_data.csv",
+            "storage_bucket": "ds-storage-bucket-123",
+            "target_bucket": 10,
+            "pii_fields": ["name", "email_address"],
+        }
+        with pytest.raises(Exception) as e:
+            lambda_handler(input, "")
+        assert str(e.value) == (
+            "Invalid 'target_bucket' input " "- not a string."
+        )
+
+    @mock_aws
+    def test_function_handles_target_bucket_name_that_does_not_exist(
+        self, storage_bucket, target_bucket
+    ):
+        input = {
+            "file_to_obfuscate": "people_data.csv",
+            "storage_bucket": "ds-storage-bucket-123",
+            "target_bucket": "does-not-exist-bucket",
+            "pii_fields": ["name", "email_address"],
+        }
+        with pytest.raises(Exception) as e:
+            lambda_handler(input, "")
+        assert "The specified bucket does not exist" in str(e.value)
 
     @mock_aws
     def test_function_handles_invalid_column_name(
         self, storage_bucket, target_bucket
     ):
-        input = {"file_to_obfuscate": "people_data.csv",
-                 "pii_fields": ["name", 5]}
+        input = {
+            "file_to_obfuscate": "people_data.csv",
+            "storage_bucket": "ds-storage-bucket-123",
+            "target_bucket": "ds-target-bucket-123",
+            "pii_fields": ["name", 5],
+        }
         with pytest.raises(Exception) as e:
             lambda_handler(input, "")
         assert str(e.value) == "Invalid column name given: 5"
@@ -114,35 +189,50 @@ class TestLambdaFunc:
     def test_function_handles_non_list_given_for_column_names(
         self, storage_bucket, target_bucket
     ):
-        input = {"file_to_obfuscate": "people_data.csv",
-                 "pii_fields": "name"}
+        input = {
+            "file_to_obfuscate": "people_data.csv",
+            "storage_bucket": "ds-storage-bucket-123",
+            "target_bucket": "ds-target-bucket-123",
+            "pii_fields": "name",
+        }
         with pytest.raises(Exception) as e:
             lambda_handler(input, "")
-        assert str(e.value) == ("pii_fields must be a "
-                                "list of valid column names.")
+        assert str(e.value) == (
+            "pii_fields must be a " "list of valid column names."
+        )
 
     @mock_aws
     def test_function_handles_empty_list_given_for_column_names(
         self, storage_bucket, target_bucket
     ):
-        input = {"file_to_obfuscate": "people_data.csv",
-                 "pii_fields": []}
+        input = {
+            "file_to_obfuscate": "people_data.csv",
+            "storage_bucket": "ds-storage-bucket-123",
+            "target_bucket": "ds-target-bucket-123",
+            "pii_fields": [],
+        }
         with pytest.raises(Exception) as e:
             lambda_handler(input, "")
-        assert str(e.value) == "No column names given in pii_fields list."
+        assert str(e.value) == (
+            "No column names given in pii_fields list."
+        )
 
     @mock_aws
     def test_function_handles_invalid_key_given(
         self, storage_bucket, target_bucket
     ):
-        input = {"hello": "people_data.csv",
-                 "pii_fields": ["name", "email_address"]}
+        input = {
+            "hello": "people_data.csv",
+            "storage_bucket": "ds-storage-bucket-123",
+            "target_bucket": "ds-target-bucket-123",
+            "pii_fields": ["name", "email_address"],
+        }
         with pytest.raises(Exception) as e:
             lambda_handler(input, "")
         assert (
-            str(e.value)
-            == "Invalid keys given in JSON - there must be "
-            "only two keys: 'file_to_obfuscate' and 'pii_fields'."
+            str(e.value) == "Invalid keys given in JSON - there must "
+            "be only four keys: 'file_to_obfuscate', 'storage_bucket', "
+            "'target_bucket', and 'pii_fields'."
         )
 
     @mock_aws
@@ -158,8 +248,12 @@ class TestLambdaFunc:
     def test_function_handles_non_csv_file_given(
         self, storage_bucket, target_bucket
     ):
-        input = {"file_to_obfuscate": "people_data.json",
-                 "pii_fields": ["name", "email_address"]}
+        input = {
+            "file_to_obfuscate": "people_data.json",
+            "storage_bucket": "ds-storage-bucket-123",
+            "target_bucket": "ds-target-bucket-123",
+            "pii_fields": ["name", "email_address"],
+        }
         with pytest.raises(Exception) as e:
             lambda_handler(input, "")
         assert str(e.value) == "Given file must be CSV."
